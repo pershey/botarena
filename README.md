@@ -8,6 +8,12 @@ Open `game/index.html` in desktop Chrome. No server, installation, build, or net
 
 The leaderboard plays each reference pair once as a two-leg duel on the chosen seed. Comparison pits Tactic and Tactic v2 against the same three opponents on three shared seeds: the selected seed, that seed with `-2`, and that seed with `-3`. The score totals sum the three duels per opponent. The filterable order list shows winner changes and changes to the winning bid's profit, including when the winner stays the same.
 
+## Counterfactual bid lab
+
+After an order is revealed, **Try this bid** selects the losing seat and the highest legal winning bid when one exists. If none exists, **Explore bids** opens the lab without claiming a winning move. The lab accepts a legal integer or pass for one seat on that order. The live preview does not reveal the final result. **See full duel effect** opens Replay and recomputes subsequent orders in that leg using each bot's adjusted capacity and the original order, seed, leg and random inputs. The other leg remains unchanged. Replay retains the original bids, capacities, order cost and ceiling, and points. Inspect the changed-winner list without moving the original replay cursor; reset restores the original bid. These experiments never change the original duel, its hash, history or JSON export.
+
+For programmatic inspection, `Counterfactual.bounds(log.rows[index], seat)` reports legal bid bounds; `preview(log, index, seat, bid)` returns the alternative current row; `run(log, index, seat, bid)` returns `{row, rows, totals, changes}` for a complete counterfactual. `index` is zero-based (0–59), `seat` is 0 or 1, and `bid` is a legal integer or `null` for pass. `winningBid(log, index)` returns the losing seat and legal winning range or `null`; `explain(row, bots)` and `needed(log, index)` describe outcomes. `BotInterface.bid(name, visibleState)` is the bot-facing wrapper. `DuelLogIO.exportText(log)` and `DuelLogIO.importText(text)` preserve and validate the original JSON format.
+
 ## Bot interface
 
 `bid(name, state)` in `game/engine.js` returns an integer bid or `null` to pass. `state` contains `size`, `ceiling`, `capacity`, `remaining`, `number`, `seed`, and `leg`; it does not contain the rival's bid or capacity. Add a deterministic branch to `bid` and its name to `names`. A bid must exceed `size * 3`, be at most `ceiling`, and fit the bot's capacity. The engine validates all bids independently. Use only state-derived randomness.
