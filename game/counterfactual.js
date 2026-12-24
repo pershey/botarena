@@ -64,5 +64,49 @@ const Counterfactual = (() => {
     if (!choice) return `${name} had no legal winning bid (cost ${row.order.size*3}; seat 1 wins ties).`;
     return `${name} could win with ${choice.min}–${choice.max}${seat===0 ? ' (tie priority)' : ' (must underbid seat 1)'}.`;
   }
-  return {bounds, preview, run, explain, needed, winningBid};
+  /* Points one order pays, indexed by bot (0 = A, 1 = B), not by seat. */
+  function gains(row) {
+    const points=[0,0];
+    if (row.winner !== null) points[row.seats[row.winner]] = row.bids[row.winner] - row.order.size*3;
+    return points;
+  }
+  /* Why one seat acted differently on a later order: always traced to its capacity. */
+  function cause(log, a, b, seat, isSource) {
+    const name=log.bots[a.seats[seat]], was=a.bids[seat], now=b.bids[seat], say=v => v === null ? 'pass' : v;
+    if (was === now) return null;
+    if (isSource) return `${name} bids ${say(now)} instead of ${say(was)}`;
+    const cap=`${b.before[seat]} capacity (was ${a.before[seat]})`;
+    if (now === null) return b.before[seat] < a.order.size ? `${name} has ${cap}, needs ${a.order.size}: cannot bid` : `${name} has ${cap}: passes`;
+    if (was === null) return `${name} still has ${cap}: bids ${now}`;
+    return `${name} has ${cap}: bids ${now}, not ${was}`;
+  }
+  /* The chain from one changed bid to the final lead of the bot that changed it.
+     steps lists every order of the leg whose points moved; lead is that bot's
+     projected final margin after each step, starting from base (the original). */
+  function ripple(log, index, seat, bid) {
+    const alt=run(log,index,seat,bid), me=log.rows[index].seats[seat], end=alt.row.leg*30, steps=[];
+    const base=log.totals[me]-log.totals[1-me], who=r => r.winner === null ? null : r.seats[r.winner];
+    let lead=base;
+    for (let i=index; i<end; i++) {
+      const a=log.rows[i], b=alt.rows[i], before=gains(a), after=gains(b), delta=[after[0]-before[0], after[1]-before[1]];
+      if (!delta[0] && !delta[1]) continue;
+      lead += delta[me]-delta[1-me];
+      steps.push({index:i, leg:a.leg, order:a.order.number, size:a.order.size,
+        causes:[0,1].map(s => cause(log,a,b,s,i===index && s===seat)).filter(Boolean),
+        original:{bot:who(a), bid:a.winner === null ? null : a.bids[a.winner], points:before[who(a)] || 0},
+        alternative:{bot:who(b), bid:b.winner === null ? null : b.bids[b.winner], points:after[who(b)] || 0},
+        delta, lead, winnerChanged:who(a) !== who(b)});
+    }
+    return {...alt, me, base, lead, steps};
+  }
+  /* Final lead of the bidding bot for every legal bid (and pass) on one order. */
+  function sweep(log, index, seat) {
+    const row=log.rows[index], limit=bounds(row,seat), me=row.seats[seat], bids=[null];
+    if (limit.canBid) for (let bid=limit.min; bid<=limit.max; bid++) bids.push(bid);
+    return bids.map(bid => {
+      const alt=run(log,index,seat,bid);
+      return {bid, lead:alt.totals[me]-alt.totals[1-me], winsOrder:alt.row.winner===seat, original:bid===row.bids[seat]};
+    });
+  }
+  return {bounds, preview, run, explain, needed, winningBid, ripple, sweep};
 })();
