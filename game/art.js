@@ -5,7 +5,9 @@ function courierPortrait(name, mood = 'neutral') {
     Margin: {shell:'#f6b38b', dark:'#a95f54', light:'#ffe3b4', visor:'#553741', badge:'M', gear:'headset'},
     Tactic: {shell:'#9fe0bf', dark:'#4c907c', light:'#d6ffdb', visor:'#234950', badge:'T', gear:'antenna'},
     'Tactic v2': {shell:'#9fe0bf', dark:'#4c907c', light:'#d6ffdb', visor:'#234950', badge:'T', gear:'antenna'},
-    'Fixed Random': {shell:'#e8c28c', dark:'#987354', light:'#fff0bc', visor:'#41444a', badge:'R', gear:'aerial'}
+    'Fixed Random': {shell:'#e8c28c', dark:'#987354', light:'#fff0bc', visor:'#41444a', badge:'R', gear:'aerial'},
+    Reserve: {shell:'#c3c5ed', dark:'#6b719d', light:'#f0edff', visor:'#353c58', badge:'V', gear:'headset'},
+    Dispatch: {shell:'#f3d083', dark:'#ad8046', light:'#fff0b1', visor:'#414553', badge:'D', gear:'wing'}
   };
   const b=bots[name] || bots.Sprint;
   const gear = {

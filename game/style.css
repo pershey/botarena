@@ -144,4 +144,34 @@ body[data-page="replay"] .bid-lab #ledgerOpen { flex:none; padding:8px 10px; bac
 .ledger-scroll { overflow:auto; max-height:56vh; min-height:240px; }.ledger-dialog .ripple, body[data-page="replay"] .ledger-dialog .ripple { max-height:none; overflow:visible; margin:0; min-width:900px; }
 body[data-page="replay"] .ledger-dialog .ripple-row { min-height:34px; padding:7px 9px; font-size:12px; }.ledger-dialog .ripple-row.head { position:sticky; top:0; z-index:2; min-height:36px; background:#1d444b; }.ledger-dialog .ripple-row.head span { white-space:normal; overflow:visible; line-height:1.2; }.ledger-dialog .ripple-row .why { white-space:normal; overflow:visible; }.ledger-dialog .inspection { flex:none; padding:9px; background:#1b454a; }
 @media(max-width:800px) { .step-strip { flex-wrap:wrap; }.step-list { flex-basis:70%; }.ledger-scroll { min-height:200px; } }
+/* Decision board and traceable league desk. */
+.decision-proof { display:grid; grid-template-columns:.8fr 1fr 1fr 1.65fr; gap:4px; margin-top:5px; }
+.decision-proof>div { background:#244a4e; border-left:3px solid #88b9a9; padding:6px 8px; min-width:0; }
+.decision-proof small,.decision-proof span,.decision-proof b { display:block; }.decision-proof small,.decision-proof div>b { color:#d8eee0; font-size:10px; line-height:1.2; }.decision-proof span { color:#e1f3e8; font-size:11px; margin-top:4px; }.decision-proof span strong { color:#fff1ca; font-size:15px; }.decision-proof .decision-cost b { font-size:17px; margin-top:3px; color:#fff1ca; }.decision-proof .decision-award { border-color:#ffc27f; }.decision-proof .decision-award b { color:#fff1ca; font-size:13px; margin-top:3px; }
+.paired-trail { margin-top:5px; }.paired-title { display:flex; justify-content:space-between; gap:8px; color:#cce4d8; font-size:9px; }.paired-row { display:flex; align-items:center; gap:5px; margin-top:3px; }.paired-row>b { width:38px; font-size:9px; color:#cce4d8; flex:none; }.paired-row .outcomes { flex:1; margin:0; }.paired-row .outcome { padding:3px 0; }
+#otherLeg,#backLeague { background:#173d46; border:1px solid #85c9b3; color:#eaffee; padding:7px 9px; font-weight:bold; font-size:10px; }
+.league-heading { display:flex; justify-content:space-between; align-items:end; gap:15px; margin-bottom:14px; }.league-heading h1 { font-size:38px; }.league-heading p { margin:0; font-size:13px; color:#c9e1d6; }.league-modes { display:flex; gap:6px; align-items:center; flex-wrap:wrap; justify-content:end; }.league-modes button { background:#1b434a; color:#eaf8ed; border:1px solid #719f98; padding:9px; font-size:11px; font-weight:bold; }.league-modes button[aria-pressed="true"] { background:#a9f5d6; color:#102b2b; }.league-modes span { width:100%; text-align:right; color:#c6ded1; font-size:11px; overflow-wrap:anywhere; }
+.league-layout { display:grid; grid-template-columns:1.2fr .8fr; gap:12px; }.league-table table th { padding:9px 13px; }.league-table table td { padding:14px 13px; font-size:18px; }.league-rank { color:#a9f5d6; display:inline-block; width:34px; }.league-pts { color:#a9f5d6; font-size:25px!important; }.league-foot { color:#b7d0c4; font-size:11px; padding:13px; }
+.match-desk { padding-bottom:18px; }.match-desk label { display:block; margin:18px 18px 5px; color:#c5ded4; font-size:10px; font-weight:bold; letter-spacing:1px; }.match-desk select { display:block; width:calc(100% - 36px); margin:0 18px; padding:11px; background:#0a202b; border:1px solid #7ba69e; color:#f1fff0; font-size:14px; }.match-result { margin:18px; padding:18px; background:#20484a; }.match-result span,.match-result b { display:block; }.match-result span { font-size:10px; color:#c5ded4; letter-spacing:1px; }.match-result strong { display:block; color:#a9f5d6; font-size:52px; line-height:1.1; }.match-result i { font-style:normal; color:#e1b77e; }.match-result b { font-size:17px; }.match-meta { margin:18px; display:flex; gap:30px; color:#b8d4c9; font-size:10px; }.match-meta b { display:block; color:#fff1ca; font-size:21px; overflow-wrap:anywhere; }.match-desk #leagueReplay { margin:0 18px; padding:12px 18px; border:0; font-size:12px; }.match-desk p { color:#c5ddd1; margin:14px 18px; line-height:1.4; font-size:12px; }
+@media(min-width:1051px) { body[data-page="arena"] .team-main .portrait { max-height:185px; } body[data-page="arena"] .order .parcel { max-height:145px; } body[data-page="arena"] .stage-top { margin-bottom:5px; } body[data-page="arena"] .result { min-height:32px; padding:6px 10px; } body[data-page="arena"] .bid-hint { min-height:58px; padding:5px 10px; } body[data-page="arena"] .what-if-copy strong { font-size:20px; } }
+@media(max-width:800px) { .decision-proof { grid-template-columns:1fr 1fr; }.league-heading { align-items:start; flex-direction:column; }.league-modes { justify-content:start; }.league-modes span { text-align:left; }.league-layout { grid-template-columns:1fr; }.paired-title span { display:none; } }
+.version-picker { display:flex; align-items:center; gap:8px; color:#c8ded3; font-size:11px; }.version-picker label { color:#fff1ca; font-weight:bold; }.version-picker select { background:#0a202b; color:#effcf2; border:1px solid #72969a; padding:5px; max-width:150px; }.result b { font-size:14px; }
+
+/* Compact worked decision and standings, sized for the judging sheet. */
+body[data-page="arena"] .result { font-size:18px; line-height:1.15; }
+body[data-page="arena"] .result b { font-size:17px; }
+.decision-proof { grid-template-columns:.72fr 1fr 1fr 1.7fr; }
+.decision-proof>div { padding:5px 7px; }
+.decision-proof small,.decision-proof div>b { font-size:12px; }
+.decision-proof span,.decision-proof .decision-award b { font-size:14px; line-height:1.15; }
+.decision-proof span { margin-top:2px; }
+.capacity-label b { font-size:16px; line-height:1; }
+.paired-title .key { display:inline-block; width:9px; height:9px; margin-left:7px; }
+.league-table table td { padding:5px 10px; }
+.league-identity { display:flex; align-items:center; gap:7px; white-space:nowrap; }
+.league-identity .portrait { width:48px; height:48px; flex:none; }
+.league-identity .league-rank { width:19px; }
+.league-points { gap:7px; font-size:23px; }
+.league-points span { width:50px; height:7px; }
+@media(max-width:800px) { .decision-proof { grid-template-columns:1fr 1fr; } }
 @media(max-width:850px) { .compare-breakdown { grid-template-columns:1fr 1fr; }.compare-workspace { grid-template-columns:1fr; }.version-grid { grid-template-columns:1fr 1fr; } }

@@ -2,11 +2,11 @@
 const E = BotArena, app = document.querySelector('#app');
 let page = 'arena', seed = '4821', botA = 'Margin', botB = 'Tactic';
 let log = E.duel(botA, botB, seed), cursor = 8, timer = null, history = [];
-let comparisonFilter = 'all';
 let labIndex = -1, labSeat = 0, labBid = null, labOpen = false, labFull = false, labInspect = null;
 let labLog = null;
 let turningCases = null;
 let ledgerOpen = false;
+let leagueAnchor = null, fromLeague = false;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const option = (name, chosen) => `<option ${name === chosen ? 'selected' : ''}>${esc(name)}</option>`;
 const signed = n => (n > 0 ? '+' : '') + n;
@@ -23,7 +23,8 @@ try {
   const saved = JSON.parse(localStorage.getItem('botarena-history') || '[]');
   if (Array.isArray(saved)) history = saved.filter(d => d && Array.isArray(d.bots) && d.bots.every(n => E.names.includes(n)) && typeof d.seed === 'string').map(d => E.duel(d.bots[0], d.bots[1], d.seed)).slice(0, 12);
 } catch (_) { history = []; }
-function reset() { stop(); log = E.duel(botA, botB, seed); cursor = 0; clearLab(); render(); }
+function resetLeagueContext() { leagueAnchor = null; fromLeague = false; }
+function reset() { stop(); resetLeagueContext(); log = E.duel(botA, botB, seed); cursor = 0; clearLab(); render(); }
 function rowReason(r) {
   if (r.winner === null) return 'No valid bids: the order is unassigned.';
   const other = 1 - r.winner, winner = log.bots[r.seats[r.winner]];
@@ -57,6 +58,26 @@ function originalOrder(row) {
     return `<div class="record-seat ${teamColor(id)}"><b>${esc(log.bots[id])} · ${id===0?'A':'B'} / SEAT ${seat+1}</b><span>Bid <strong>${row.bids[seat] ?? 'PASS'}</strong> · cap ${row.before[seat]} → ${row.capacity[seat]} · +${points} pts</span></div>`;
   }).join('');
   return `<div class="original-order"><div><b>ORIGINAL ORDER ${row.order.number}</b><span>${row.order.size} ${unit(row.order.size)} · cost ${cost} · ceiling ${row.order.ceiling}</span></div>${players}</div>`;
+}
+function decisionProof(row) {
+  const cost=row.order.size*3;
+  const choices=row.seats.map((id,seat)=>{
+    const name=log.bots[id], cap=row.before[seat];
+    const legal=cap<row.order.size?'No bid: capacity too low':row.order.ceiling<=cost?'No bid: ceiling ≤ cost':`Legal ${cost+1}–${row.order.ceiling}`;
+    return `<div><b>${id===0?'A':'B'} ${esc(name)} · seat ${seat+1}</b><span>${legal} · bid <strong>${row.bids[seat]??'PASS'}</strong></span></div>`;
+  }).join('');
+  const award=row.winner===null?'NO AWARD · no valid bids':`${row.seats[row.winner]===0?'A':'B'} ${esc(log.bots[row.seats[row.winner]])} · ${row.bids[row.winner]} − ${cost} = +${row.bids[row.winner]-cost} pts · capacity ${row.before[row.winner]} → ${row.capacity[row.winner]}`;
+  return `<div class="decision-proof"><div class="decision-cost"><small>ORDER COST</small><b>${row.order.size} × 3 = ${cost}</b></div>${choices}<div class="decision-award"><small>AWARD · SEAT 1 WINS TIES</small><b>${award}</b></div></div>`;
+}
+function pairedTrail() {
+  return `<div class="paired-trail"><div class="paired-title"><b>TWO-LEG TRAIL</b><span><i class="key apricot"></i> A <i class="key lime"></i> B <i class="key none"></i> NO AWARD · seats swap · select to reveal</span></div>${[0,1].map(leg=>`<div class="paired-row"><b>LEG ${leg+1}</b><div class="outcomes">${log.rows.slice(leg*30,leg*30+30).map((r,i)=>outcomeCell(r,leg*30+i,leg+1,false)).join('')}</div></div>`).join('')}</div>`;
+}
+function liveResult(row) {
+  if (row.winner === null) return 'No award · no valid bids';
+  const winner=row.winner, other=1-winner, name=log.bots[row.seats[winner]];
+  const comparison=!row.valid[other] ? `${row.bids[winner]} wins · rival passed` :
+    row.bids[winner]===row.bids[other] ? `${row.bids[winner]} ties · seat 1 priority` : `${row.bids[winner]} beats ${row.bids[other]}`;
+  return `${name} wins · ${comparison} · +${row.bids[winner]-row.order.size*3} pts`;
 }
 function capacityPath(index, alternative) {
   const items=[];
@@ -149,7 +170,7 @@ function duelView(replay) {
   const totals = [0,0];
   if (leg === 2) log.rows[29].seats.forEach((id, seat) => totals[id] = log.rows[29].scores[seat]);
   seats.forEach((id, seat) => totals[id] += scores[seat]);
-  let ribbon = atStart ? 'Ready for the first sealed bids' : Counterfactual.explain(r,log.bots);
+  let ribbon = atStart ? 'Ready for the first sealed bids' : replay ? Counterfactual.explain(r,log.bots) : liveResult(r);
   const final = cursor === 60 ? (totals[0] === totals[1] ? 'DUEL DRAW' : `DUEL WINNER: ${log.bots[totals[0] > totals[1] ? 0 : 1]}`) : 'RUNNING TOTAL';
   const legRows = log.rows.slice((leg - 1) * 30, leg * 30);
   const lab = replay || labOpen ? labView(replay) : '';
@@ -160,32 +181,6 @@ function duelView(replay) {
   <div class="result"><span>${replay && !atStart ? 'ORIGINAL · ' : ''}${esc(ribbon)}</span><b>${replay ? 'ORIGINAL ' : ''}${esc(final)} · A ${esc(log.bots[0])} ${totals[0]} : ${totals[1]} ${esc(log.bots[1])} B</b></div>${replay && !atStart ? originalOrder(r) : ''}${!atStart && !replay ? `<div class="bid-hint">${bidSuggestion(cursor-1)}</div>` : ''}${lab}<div class="timeline"><div class="timeline-title"><span>LEG ${leg} / OUTCOME BY ORDER${alt ? ` · TOP ORIGINAL · BOTTOM WHAT-IF FROM ORDER ${r.order.number} · WHITE OUTLINE = WINNER CHANGED` : ''}</span><span><i class="key ${teamColor(0)}"></i>A ${esc(log.bots[0])} <i class="key ${teamColor(1)}"></i>B ${esc(log.bots[1])} <i class="key none"></i>NO AWARD</span></div><div class="outcomes">${legRows.map((row,i)=>outcomeCell(row,(leg-1)*30+i,leg,!!alt)).join('')}</div>${alt ? whatIfStrip(alt,legRows,leg) : ''}</div>
   <div class="controls"><button id="back" aria-label="Step back">←</button><button id="play">${timer ? 'Ⅱ PAUSE' : '▶ PLAY'}</button><button id="next" aria-label="Step forward">→</button><input id="scrub" aria-label="Duel position" type="range" min="0" max="60" value="${cursor}"><span>${String(cursor).padStart(2,'0')} / 60</span><button id="finish">END »</button></div></section></div>`;
 }
-function leagueView() {
-  const rows = E.league(log.seed);
-  return `<div class="section-heading"><div><div class="eyebrow">LEAGUE / ROUND ROBIN</div><h1>Leaderboard</h1><p>Each pair plays both seats · 3 points for a win, 1 for a draw</p></div><div class="identity"><span>SHARED SEED <b>${esc(seed)}</b></span></div></div><section class="panel league-panel"><div class="paneltop"><span>REFERENCE BOT STANDINGS</span><span>3 DUELS EACH · AVERAGE SCORE PER DUEL</span></div><table><thead><tr><th>RANK / COURIER</th><th>W</th><th>D</th><th>L</th><th>AVG SCORE</th><th>LEAGUE POINTS</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td><div class="league-bot"><span class="rank">0${i+1}</span>${courierPortrait(r.name)}<strong>${r.name}</strong></div></td><td>${r.wins}</td><td>${r.draws}</td><td>${r.losses}</td><td>${(r.score/r.played).toFixed(1)}</td><td><div class="league-points"><b>${r.points}</b><span><i style="width:${r.points / 9 * 100}%"></i></span></div></td></tr>`).join('')}</tbody></table></section><div class="rules-note">Each duel uses 30 orders twice with seats swapped. Every leg begins at 24 capacity. Ties on bids go to seat 1.</div>`;
-}
-function comparisonData() {
-  const opponents = ['Sprint','Margin','Fixed Random'];
-  const seeds = [log.seed, log.seed + '-2', log.seed + '-3'];
-  const summary = opponents.map(opponent => ({opponent, x:0, y:0})), changes = [];
-  for (const currentSeed of seeds) opponents.forEach((opponent,p) => {
-    const x = E.duel('Tactic',opponent,currentSeed), y = E.duel('Tactic v2',opponent,currentSeed);
-    summary[p].x += x.totals[0]; summary[p].y += y.totals[0];
-    x.rows.forEach((a,i) => {
-      const b = y.rows[i];
-      const owner = r => r.winner === null ? 'No award' : r.seats[r.winner] === 0 ? 'Candidate' : opponent;
-      const profit = r => r.winner !== null ? r.bids[r.winner] - r.order.size * 3 : 0;
-      const winnerChanged = owner(a) !== owner(b), marginChanged = profit(a) !== profit(b);
-      if (winnerChanged || marginChanged) changes.push({seed:currentSeed, opponent, leg:a.leg, order:a.order.number, before:owner(a), after:owner(b), x:profit(a), y:profit(b), xBids:a.bids.slice(), yBids:b.bids.slice(), xPoints:[0,1].map(s=>s===a.winner?profit(a):0), yPoints:[0,1].map(s=>s===b.winner?profit(b):0), seats:a.seats.slice(), winnerChanged});
-    });
-  });
-  return {seeds, summary, changes};
-}
-function compareView() {
-  const data = comparisonData(), totalX = data.summary.reduce((s,r)=>s+r.x,0), totalY = data.summary.reduce((s,r)=>s+r.y,0);
-  const shown = data.changes.filter(c => comparisonFilter === 'all' || (comparisonFilter === 'winner' ? c.winnerChanged : !c.winnerChanged));
-  return `<div class="section-heading"><div><div class="eyebrow">EXPERIMENT / PAIRED MATCHES</div><h1>Compare versions</h1><p>Tactic X vs Tactic v2 Y · same opponents and order sequences</p></div><div class="delta-hero"><span>TOTAL SCORE CHANGE</span><b>${signed(totalY-totalX)}</b><small>${totalX} X → ${totalY} Y</small></div></div><div class="seed-strip"><b>3 SHARED SEEDS</b> ${data.seeds.map(s=>`<span>${esc(s)}</span>`).join('')} <small>9 duels per version · 18 legs</small></div><div class="compare-grid"><section class="panel wide"><div class="paneltop"><span>PAIRED RESULTS / ALL SEEDS</span><span>SCORE SUM</span></div><table><thead><tr><th>OPPONENT</th><th>X</th><th>Y</th><th>Δ Y − X</th></tr></thead><tbody>${data.summary.map(r=>`<tr><td><div class="league-bot">${courierPortrait(r.opponent)}<strong>${r.opponent}</strong></div></td><td>${r.x}</td><td>${r.y}</td><td class="points">${signed(r.y-r.x)}</td></tr>`).join('')}</tbody></table><div class="compare-note">A positive delta means version Y earned more points across identical tasks.</div></section><section class="panel changes"><div class="paneltop"><span>ORDER CHANGES · ${data.changes.length}</span><label>FILTER <select id="changeFilter"><option value="all" ${comparisonFilter==='all'?'selected':''}>All changes</option><option value="winner" ${comparisonFilter==='winner'?'selected':''}>Winner changed</option><option value="margin" ${comparisonFilter==='margin'?'selected':''}>Margin only</option></select></label></div><div class="change-list">${shown.length ? shown.map(c=>`<div><b>${esc(c.seed)} · ${esc(c.opponent)} · L${c.leg} #${c.order}</b><span>${esc(c.before)} → ${esc(c.after)} &nbsp; | &nbsp; winner profit: X ${c.x} → Y ${c.y} pts</span></div>`).join('') : '<div>No changes in this filter.</div>'}</div></section></div>`;
-}
 function developerView() {
   return `<div class="section-heading"><div><div class="eyebrow">DEVELOPER / WORKBENCH</div><h1>Bot interface &amp; logs</h1><p>Deterministic inputs, inspectable results, portable JSON.</p></div><div class="identity"><span>LOG HASH <b>${E.logHash(log).toUpperCase()}</b></span></div></div><div class="dev-grid"><section class="panel dev"><div class="paneltop"><span>BOT INTERFACE</span><span>engine.js</span></div><pre>bid(name, state) → integer | null
 
@@ -194,7 +189,7 @@ state = { size, ceiling, capacity,
 
 cost = size × 3
 valid: cost &lt; bid ≤ ceiling
-       capacity ≥ size</pre><p>Add a deterministic branch in <b>bid()</b> and its name in <b>names</b>. The opponent's bid and capacity are never exposed.</p></section><section class="panel dev"><div class="paneltop"><span>DUEL LOG / JSON</span><span>FULL 60 ORDERS</span></div><p>Export the current duel or import a previously exported log. The importer regenerates and verifies every decision before opening replay.</p><div class="dev-actions"><button class="primary" id="export">EXPORT JSON ↓</button><label class="file-button">IMPORT JSON ↑<input id="import" type="file" accept="application/json,.json"></label></div><div id="message" role="status">Seed, bids, decisions, capacity and scores travel together.</div></section></div>`;
+       capacity ≥ size</pre><p>Built-ins: Sprint, Margin, Tactic, Fixed Random, Reserve and Dispatch. Add a deterministic branch in <b>bid()</b> and its name in <b>names</b>. The opponent's bid and capacity are never exposed.</p></section><section class="panel dev"><div class="paneltop"><span>DUEL LOG / JSON</span><span>FULL 60 ORDERS</span></div><p>Export the current duel or import a previously exported log. The importer regenerates and verifies every decision before opening replay.</p><div class="dev-actions"><button class="primary" id="export">EXPORT JSON ↓</button><label class="file-button">IMPORT JSON ↑<input id="import" type="file" accept="application/json,.json"></label></div><div id="message" role="status">Seed, bids, decisions, capacity and scores travel together.</div></section></div>`;
 }
 function exportDuelLog() {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([DuelLogIO.exportText(log)],{type:'application/json'}));
@@ -203,14 +198,18 @@ function exportDuelLog() {
 async function importDuelLog(event) {
   try {
     const rebuilt = DuelLogIO.importText(await event.target.files[0].text());
-    stop(); log = rebuilt; [botA,botB] = rebuilt.bots; seed = rebuilt.seed; cursor = 60; clearLab(); remember(); page = 'replay'; render();
+    stop(); resetLeagueContext(); log = rebuilt; [botA,botB] = rebuilt.bots; seed = rebuilt.seed; cursor = 60; clearLab(); remember(); page = 'replay'; render();
   } catch(err) { document.querySelector('#message').textContent = 'Import rejected: ' + err.message; }
 }
 function render() {
   document.body.dataset.page = page;
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.page === page));
-  app.innerHTML = page === 'arena' || page === 'replay' ? duelView(page === 'replay') : page === 'league' ? leagueView() : page === 'compare' ? CompareInspector.render(log.seed) : developerView();
-  if (page === 'league') document.querySelector('.identity b').textContent = log.seed;
+  app.innerHTML = page === 'arena' || page === 'replay' ? duelView(page === 'replay') : page === 'league' ? LeagueWorkbench.render(leagueAnchor ?? log.seed) : page === 'compare' ? CompareInspector.render(log.seed) : developerView();
+  if (page === 'league') LeagueWorkbench.bind(leagueAnchor ?? log.seed,render,match=>{stop();log=match;[botA,botB]=match.bots;seed=match.seed;cursor=60;clearLab();fromLeague=true;page='replay';render();window.scrollTo(0,0);});
+  if (page === 'arena' && cursor>0) document.querySelector('.result').insertAdjacentHTML('beforebegin',decisionProof(log.rows[cursor-1]));
+  if (page === 'arena') document.querySelector('.timeline').outerHTML=pairedTrail();
+  if ((page === 'arena' || page === 'replay') && cursor>0) document.querySelector('.stage-top').insertAdjacentHTML('beforeend',`<button id="otherLeg">SAME ORDER · LEG ${cursor<=30?2:1} ↔</button>`);
+  if (page === 'replay' && fromLeague) document.querySelector('.stage-top').insertAdjacentHTML('beforeend','<button id="backLeague">← MATCH DESK</button>');
   const exportButton = document.querySelector('#export'), importInput = document.querySelector('#import');
   if (exportButton) exportButton.onclick = exportDuelLog;
   if (importInput) importInput.onchange = importDuelLog;
@@ -221,6 +220,10 @@ function render() {
     document.querySelector('#seed').oninput = e => { seed = e.target.value; };
     document.querySelector('#newDuel').onclick = () => { seed = seed.trim() || '0'; reset(); };
     document.querySelector('#botInterface').onclick = () => { stop(); page = 'developer'; render(); };
+    const otherLeg=document.querySelector('#otherLeg');
+    if(otherLeg) otherLeg.onclick=()=>{stop();cursor=cursor<=30?cursor+30:cursor-30;refreshLab();};
+    const backLeague=document.querySelector('#backLeague');
+    if(backLeague) backLeague.onclick=()=>{stop();page='league';fromLeague=false;render();window.scrollTo(0,0);};
     const openLab = document.querySelector('#openLab');
     if (openLab) openLab.onclick = () => { stop(); labOpen = !labOpen; labFull = false; if (labOpen) { const choice=Counterfactual.winningBid(log,cursor-1); labLog=log; labIndex=cursor-1; labSeat=choice ? choice.seat : 0; labBid=choice ? choice.bid : log.rows[cursor-1].bids[0]; labInspect=null; } render(); };
     const fullButton = document.querySelector('#labFull');
@@ -257,9 +260,9 @@ function render() {
     document.querySelectorAll('[data-position]').forEach(b => b.onclick = () => { stop(); cursor = Number(b.dataset.position); if (cursor === 60) remember(); refreshLab(); });
     document.querySelector('#play').onclick = () => { if (timer) stop(); else { labOpen=false; if (cursor === 60) cursor = 0; timer = setInterval(() => { cursor++; if (cursor >= 60) { cursor = 60; stop(); remember(); } render(); }, 450); } render(); };
     const historySelect = document.querySelector('#history');
-    if (historySelect) historySelect.onchange = e => { if (e.target.value === '') return; stop(); log = history[Number(e.target.value)]; [botA,botB] = log.bots; seed = log.seed; cursor = 60; clearLab(); render(); };
+    if (historySelect) historySelect.onchange = e => { if (e.target.value === '') return; stop(); resetLeagueContext(); log = history[Number(e.target.value)]; [botA,botB] = log.bots; seed = log.seed; cursor = 60; clearLab(); render(); };
   }
   if (page === 'compare') CompareInspector.bind(log.seed, render);
 }
-document.querySelectorAll('nav button').forEach(b => b.onclick = () => { stop(); page = b.dataset.page; if (page === 'arena') clearLab(); render(); window.scrollTo(0,0); });
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => { stop(); const next=b.dataset.page; if(next==='league' && !(page==='replay' && fromLeague)) leagueAnchor=log.seed; page=next; if (page === 'arena') {clearLab();fromLeague=false;} render(); window.scrollTo(0,0); });
 render();

@@ -1,6 +1,6 @@
 /* BotArena's deterministic sealed-bid simulation. No clock or external state is used. */
 const BotArena = (() => {
-  const names = ['Sprint', 'Margin', 'Tactic', 'Fixed Random'];
+  const names = ['Sprint', 'Margin', 'Tactic', 'Fixed Random', 'Reserve', 'Dispatch'];
   function hash(text) { let h = 2166136261; for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619); return (h >>> 0).toString(16).padStart(8, '0'); }
   function random(seed) { let x = parseInt(hash(String(seed)), 16) || 1; return () => { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; return (x >>> 0) / 4294967296; }; }
   function orders(seed) { const r = random(seed); return Array.from({length: 30}, (_, i) => ({number: i + 1, size: 1 + Math.floor(r() * 5), ceiling: 8 + Math.floor(r() * 21)})); }
@@ -14,6 +14,8 @@ const BotArena = (() => {
     else if (name === 'Tactic') offer = cost + Math.max(1, Math.floor((ceiling - cost) * (capacity / Math.max(1, remaining) < 1 ? .7 : .35)));
     else if (name === 'Tactic v2') offer = cost + Math.max(1, Math.floor((ceiling - cost) * (capacity / Math.max(1, remaining) < 1.3 ? .84 : .48)));
     else if (name === 'Fixed Random') offer = cost + 1 + Math.floor(random(`${seed}|${leg}|${number}|${name}`)() * (ceiling - cost));
+    else if (name === 'Reserve') offer = cost + Math.max(1, Math.floor((ceiling - cost) * (capacity < 10 && remaining > 8 ? .9 : .55)));
+    else if (name === 'Dispatch') offer = cost + Math.max(1, Math.floor((ceiling - cost) * (size >= 4 ? .2 : remaining < 8 ? .3 : .65)));
     else throw new Error('Unknown bot');
     return Math.min(ceiling, offer);
   }
